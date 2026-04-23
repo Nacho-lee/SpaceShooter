@@ -10,6 +10,11 @@ public class PlayerController : MonoBehaviour
     [SerializeField] private float _speed = 8.0f;
     [SerializeField] private float _rotateSpeed = 200.0f;
 
+    //이벤트 채널 스크립터블 오브젝트
+    [SerializeField] private HealthEventSO _healthEventSo;
+    [SerializeField] private InputEventSO _inputEventSo;
+
+
     //에니메이션 파라미터 해시값추출
     private readonly int _hashSpeed = Animator.StringToHash("Speed");
     private readonly int _hashStrafe = Animator.StringToHash("Strafe");
@@ -44,6 +49,8 @@ public class PlayerController : MonoBehaviour
             //Debug.Log(coll.gameObject.name); 
             PlayerDamaged(10.0f);
     }
+
+
     //델리게이트 대리자 함수를 저장하기 위한 데이터 정의?????????????????????
     // int hp = 100;
     //public void Sum(int a, int b) 
@@ -55,7 +62,6 @@ public class PlayerController : MonoBehaviour
     // public delegate void PlayerDieHandler(); //Handler???-> Delegate 여기서 함수원형: void Pl~Delegate();
     //델리게이트 정의
     // public static event PlayerDieHandler OnPlayerDead; //event 키워드의 의미??????????????????? static: Data area가 메모리 상단에 고정, 
-
 
     //2.Action : NET 미리 정의된 델리게이트
     public static event Action OnPlayerDead;
@@ -78,6 +84,10 @@ public class PlayerController : MonoBehaviour
         _currHp -= damage;
         //hpBar.fillAmount  = _currHp / _initHp; //플레이어 현재 체력 ui
 
+        //이벤트 채널에게 데미지 이벤트를 호출
+        _healthEventSo.Raise((int)_currHp);
+
+
         if (_currHp <= 0.0f)
         {
             Debug.Log("플레이어 사망");
@@ -85,6 +95,11 @@ public class PlayerController : MonoBehaviour
 
             //이벤트 발생
             OnPlayerDead?.Invoke(); //null일 때 ,실행X
+            // if (OnPlayerDead != null)delegate
+            //     OnPlayerDead.Invoke(); //null일 때 ,실행X
+
+            //GameManager IsGameOver 
+            GameManager.Instance.IsGameOver = true;
         }
     }
 
@@ -93,23 +108,9 @@ public class PlayerController : MonoBehaviour
         var monsters = GameObject.FindGameObjectsWithTag("MONSTER");
 
         foreach (var monster in monsters)
-            // monster.SendMessage("OnPlayerDead", SendMessageOptions.DontRequireReceiver); //해당메시지가 없을때 return안받는 옵션
+            // monster.SendMessage("OnPlayerDead", SendMessageOptions.DontRequireReceiver); //monster.SendMessage 몬스터 오브젝트에 붙은 스크립트에 "OnPlayerDead" 가 있음 실행 ,해당메시지가 없을때 return안받는 옵션
             monster.GetComponent<MonsterController>().OnPlayerDead();
     }
-
-
-    #region 입력처리
-
-    private void InPutHandler()
-    {
-        v = Input.GetAxis("Vertical"); // -1.0f ~ 0.0f ~ +1.0f
-        h = Input.GetAxis("Horizontal");
-        r = Input.GetAxis("Mouse X");
-
-        //  Debug.Log($"전후={v} / 좌우 = {h}");
-    }
-
-    #endregion
 
     #region 이동처리
 
@@ -137,7 +138,47 @@ public class PlayerController : MonoBehaviour
 
     #endregion
 
+
+    #region 입력처리
+
+    private void OnMoveInput(Vector2 input)
+    {
+        v = input.y;
+        h = input.x;
+    }
+
+
+    private void OnLookInput(Vector2 input)
+    {
+        r = input.x * 0.25f; //look값이 커서 계수 곲함
+        // v = Input.GetAxis("Vertical"); // -1.0f ~ 0.0f ~ +1.0f
+        // h = Input.GetAxis("Horizontal");
+        // r = Input.GetAxis("Mouse X");
+
+        //  Debug.Log($"전후={v} / 좌우 = {h}");
+    }
+
+    #endregion
+
     #region 유니티 콜백 메서드
+
+    private void OnEnable()
+    {
+        _inputEventSo.SubscribeMove(OnMoveInput);
+        _inputEventSo.SubscribeMove(value =>
+        {
+            v = value.y;
+            h = value.x;
+        });
+        _inputEventSo.SubscribeLook(OnLookInput);
+    }
+
+    private void OnDisable()
+    {
+        _inputEventSo.UnsubscribeMove(OnMoveInput);
+        _inputEventSo.UnsubscribeLook(OnLookInput);
+    }
+
 
     private void Start()
     {
@@ -145,9 +186,11 @@ public class PlayerController : MonoBehaviour
         _animator = gameObject.GetComponent<Animator>();
     }
 
+    private void Start2() => _animator = gameObject.GetComponent<Animator>();
+    
     private void Update() //초당 60 번씩 업데잍
     {
-        InPutHandler();
+        // InPutHandler();
         Movement();
         Animate();
     }

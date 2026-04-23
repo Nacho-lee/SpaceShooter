@@ -1,7 +1,8 @@
+using _02_Scripts.Weapon;
 using Unity.Cinemachine;
 using UnityEngine;
 
-public class Barrel : MonoBehaviour
+public class Barrel : MonoBehaviour, IDamageable
 {
     // [SerializeField] private GameObject _expEffect;
     // [SerializeField] private AudioClip _expSFX;
@@ -25,15 +26,21 @@ public class Barrel : MonoBehaviour
         _impulseSource = GetComponent<CinemachineImpulseSource>();
     }
 
-
-    private void OnCollisionEnter(Collision coll)
+    public void TakeDamage(int damage)
     {
-        if (coll.collider.CompareTag(TAG_BULLET))
-        {
-            _hitCount++;
-            if (_hitCount == 3) ExpBarrel();
-        }
+        _hitCount++;
+        if (_hitCount == 3) ExpBarrel();
     }
+
+
+    // private void OnCollisionEnter(Collision coll)
+    // {
+    //     if (coll.collider.CompareTag(TAG_BULLET))
+    //     {
+    //         _hitCount++;
+    //         if (_hitCount == 3) ExpBarrel();
+    //     }
+    // }
 
     private void ExpBarrel()
     {

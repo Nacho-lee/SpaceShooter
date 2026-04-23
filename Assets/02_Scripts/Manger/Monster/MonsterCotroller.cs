@@ -1,11 +1,13 @@
 using System.Collections;
 using System.Collections.Generic;
+using _02_Scripts.ObjectPool;
+using _02_Scripts.Weapon;
 using UnityEngine;
 using UnityEngine.AI;
 
 
 //몬스터 캐릭터 컨트롤러 클래스
-public class MonsterController : MonoBehaviour
+public class MonsterController : MonoBehaviour, IDamageable
 {
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     // 몬스터 상태 정의 (Enum)
@@ -42,6 +44,7 @@ public class MonsterController : MonoBehaviour
 
     private NavMeshAgent _agent;
     private Animator _animator;
+    private IDamageable _damageableImplementation;
 
     //컴포넌트 캐싱
     private Transform _monsterTr;
@@ -67,9 +70,6 @@ public class MonsterController : MonoBehaviour
         // Collider[] c = _monsterTr.GetComponentsInChildren<Collider>();
         // _monsterTr.GetComponentsInChildren<Collider>(_colliders);
         _monsterTr.GetComponentsInChildren(_colliders);
-
-        StartCoroutine(CheckMonsterState());
-        StartCoroutine(MonsterAction());
     }
 
 
@@ -77,6 +77,9 @@ public class MonsterController : MonoBehaviour
     {
         //이벤트 구독(Subscribe)
         PlayerController.OnPlayerDead += OnPlayerDead; //이 스크립트에 있는 OnPlayerDead를 실행하겠다
+
+        StartCoroutine(CheckMonsterState());
+        StartCoroutine(MonsterAction());
     }
 
     private void OnDisable()
@@ -89,16 +92,19 @@ public class MonsterController : MonoBehaviour
     private void OnCollisionEnter(Collision coll)
     {
         if (!_isDead && coll.collider.CompareTag("BULLET"))
-        {
-            Destroy(coll.gameObject);
-            if (_state != State.DEAD) _animator.SetTrigger(hashHit);
-            _hp -= 10;
-
-            if (_hp <= 0.0f) _state = State.DEAD;
-            //GetComponent<CapsuleCollider>().enabled = false;
-        }
+            //오브젝트 풀로 반환
+            BulletPool.Instance.Return(coll.gameObject.GetComponent<Bullet>());
+        //  Destroy(coll.gameObject);
     }
 
+    public void TakeDamage(int damage)
+    {
+        if (_state != State.DEAD) _animator.SetTrigger(hashHit);
+        _hp -= damage;
+
+        if (_hp <= 0.0f) _state = State.DEAD;
+        //GetComponent<CapsuleCollider>().enabled = false;
+    }
 
     private void ToggleColliders(bool active)
     {
@@ -187,6 +193,15 @@ public class MonsterController : MonoBehaviour
                     ToggleColliders(false);
 
                     //TODO :오브젝트 풀로 반환
+                    yield return new WaitForSeconds(2.0f);
+                    //각종 수치 초기화
+                    _hp = 100.0f;
+                    _state = State.IDLE;
+                    _isDead = false;
+                    ToggleColliders(true); //컬라이더 활성화
+
+                    //오브젝트 풀 반납
+                    MonsterPool.Instance.pool.Release(this);
                     break;
             }
 
